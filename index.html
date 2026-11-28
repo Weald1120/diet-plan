@@ -280,6 +280,7 @@ body[data-who="her"] .macro.p .mfill{background:linear-gradient(90deg,#ddb0c3,#c
 .frow .fr-n{flex:1;font-size:13.5px;min-width:0;}
 .frow .fr-n i{font-style:normal;font-size:10.5px;color:var(--faint);margin-left:6px;}
 .frow .fr-k{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap;}
+.list-more{padding:16px 12px 12px;font-size:11.5px;color:var(--faint);line-height:1.7;text-align:center;}
 
 .amt-box{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px;}
 .amt-head{display:flex;align-items:baseline;gap:8px;margin-bottom:12px;}
@@ -565,14 +566,17 @@ body[data-who="her"] .macro.p .mfill{background:linear-gradient(90deg,#ddb0c3,#c
 
 <div class="toast" id="toast"></div>
 
+<script src="foods-data.js"></script>
 <script>
 "use strict";
 
 /* =========================================================
-   食物库：每 100g（可食部）的热量 / 蛋白 / 碳水 / 脂肪
-   数据来源：中国食物成分表（第 6 版）与常见包装营养成分表
+   食物库
+   ① BASE_FOODS：手写的高频食物，带个数 / 碗 / 片的份量单位
+   ② foods-data.js：中国食物成分表第 6 版全量 1638 条（每 100g 可食部）
+   两份合并，同名以手写版为准。
    ========================================================= */
-const FOODS = [
+const BASE_FOODS = [
   // ---- 蛋白质 ----
   {n:"鸡胸肉（生）",c:"蛋白",k:133,p:19.4,cb:2.5,f:5.0},
   {n:"鸡胸肉（熟）",c:"蛋白",k:165,p:31.0,cb:0,f:3.6},
@@ -675,7 +679,17 @@ const FOODS = [
   {n:"啤酒",c:"加餐",k:32,p:0.4,cb:3.1,f:0,u:"瓶",ug:500}
 ];
 
+// 合并《中国食物成分表》全量数据；同名保留手写版（它带份量单位）
+const FOODS = (function(){
+  const ext = (window.CFCD_FOODS || []);
+  const own = new Set(BASE_FOODS.map(f => f.n));
+  const extra = ext.filter(f => !own.has(f.n));
+  return BASE_FOODS.concat(extra);
+})();
+const FOOD_TOTAL = FOODS.length;
+
 const CATS = ["全部","蛋白","主食","蔬菜","水果","乳品","油脂","加餐"];
+const CAT_ICON = {"全部":"◍","蛋白":"◈","主食":"◐","蔬菜":"❦","水果":"◕","乳品":"◒","油脂":"◉","加餐":"◇"};
 const MEALS = [
   {id:"breakfast",name:"早餐",icon:"☀"},
   {id:"lunch",name:"午餐",icon:"◐"},
@@ -1058,24 +1072,55 @@ document.getElementById("foodSearch").addEventListener("input", e => {
   renderFoodList(e.target.value);
 });
 
+const BASE_NAMES = new Set(BASE_FOODS.map(f => f.n));
+
 function renderFoodList(q){
   const kw = (q || "").trim().toLowerCase();
   let list = allFoods();
   if(curCat !== "全部") list = list.filter(f => f.c === curCat);
-  if(kw) list = list.filter(f => f.n.toLowerCase().includes(kw));
-  list = list.slice(0, 120);
+
+  let tail = "";
+  if(!kw){
+    // 没输入时只列手写的常用食物，全量靠搜索
+    list = list.filter(f => BASE_NAMES.has(f.n));
+    tail = "<div class='list-more'>全库 " + FOOD_TOTAL + " 条（中国食物成分表第6版）。输入名字搜索，比如「鸡胸」「米饭」「西兰花」</div>";
+  }else{
+    const scored = [];
+    for(const f of list){
+      const n = f.n.toLowerCase();
+      const i = n.indexOf(kw);
+      if(i < 0) continue;
+      // 括号前的主名也算一次匹配：「鸡蛋（代表值）」的主名是「鸡蛋」
+      const base = n.split(/[（(\[［]/)[0].trim();
+      let s;
+      if(n === kw || base === kw) s = 0;
+      else if(n.startsWith(kw) || base.startsWith(kw)) s = 1;
+      else if(i <= 2) s = 2;
+      else s = 3;
+      const rep = n.includes("代表值") ? 0 : 1;
+      scored.push({f, s, rep, len: n.length, i});
+    }
+    scored.sort((a, b) => a.s - b.s || a.rep - b.rep || a.len - b.len || a.i - b.i);
+    list = scored.map(x => x.f);
+  }
+
+  const total = list.length;
+  const shown = list.slice(0, 100);
 
   const box = document.getElementById("foodList");
-  if(!list.length){
-    box.innerHTML = "<div class='meal-empty'>没找到，去底部「自定义食物」加一个</div>";
+  if(!shown.length){
+    box.innerHTML = "<div class='meal-empty'>没找到。换个叫法试试，或点下面「＋ 自定义食物」自己加一条</div>";
     return;
   }
-  box.innerHTML = list.map(f =>
+
+  box.innerHTML = shown.map(f =>
     "<div class='frow' data-fn='" + esc(f.n) + "'>" +
       "<div class='fr-n'>" + esc(f.n) + (f.u ? "<i>/" + f.u + " " + f.ug + "g</i>" : "") + "</div>" +
       "<div class='fr-k'>" + f.k + " kcal</div>" +
     "</div>"
-  ).join("");
+  ).join("") + (total > shown.length
+    ? "<div class='list-more'>还有 " + (total - shown.length) + " 条，再多打一个字缩小范围</div>"
+    : tail);
 }
 
 document.getElementById("foodList").addEventListener("click", e => {
@@ -1089,18 +1134,21 @@ document.getElementById("foodList").addEventListener("click", e => {
 
 /* ============ 份量输入 ============ */
 function openAmt(food, meal){
-  amtCtx = {food, mode:"g", meal, qty:null};
+  const hasUnit = !!food.u;
+  const mode0 = hasUnit ? "u" : "g";
+  amtCtx = {food, mode: mode0, meal, qty:null};
   document.getElementById("amtName").textContent = food.n;
   document.getElementById("amtPer").textContent = "每 100g " + food.k + " kcal";
   const segs = document.querySelectorAll("#amtSeg button");
-  segs.forEach(b => b.classList.toggle("active", b.dataset.mode === "g"));
-  segs[1].disabled = !food.u;
-  segs[1].textContent = food.u ? "按" + food.u + "记录" : "无个数单位";
-  document.getElementById("amtUnit").textContent = "克";
+  segs.forEach(b => b.classList.toggle("active", b.dataset.mode === mode0));
+  segs[1].disabled = !hasUnit;
+  segs[1].textContent = hasUnit ? "按" + food.u + "记录" : "无个数单位";
+  document.getElementById("amtUnit").textContent = hasUnit ? food.u : "克";
   const inp = document.getElementById("amtInput");
-  inp.value = food.ug || 100;
-  curGrams = food.ug || 100;
-  renderQuick(food, "g");
+  const defaultG = food.ug || 100;
+  inp.value = hasUnit ? 1 : defaultG;
+  curGrams = defaultG;
+  renderQuick(food, mode0);
   updatePreview();
   openModal("amtModal");
   setTimeout(() => { inp.focus(); inp.select(); }, 150);
