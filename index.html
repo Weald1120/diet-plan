@@ -1,0 +1,1317 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#faf9f7">
+<title>双人饮食记录 · 热量与营养素</title>
+<style>
+:root{
+  --bg:#faf9f7;
+  --ink:#25231f;
+  --ink2:#4a4741;
+  --muted:#7d7970;
+  --faint:#a8a49a;
+  --line:rgba(37,35,31,.075);
+  --card:rgba(255,255,255,.74);
+  --card-solid:#fff;
+  --warn:#b8562a;
+  --warn-soft:#fbeee6;
+  --ok:#4f7d63;
+  --radius:18px;
+  --shadow:0 2px 10px rgba(37,35,31,.035), 0 12px 34px -12px rgba(37,35,31,.10);
+}
+body[data-who="me"]{
+  --acc:#4f7f9f;
+  --acc-deep:#2f5876;
+  --acc-soft:#eaf3f9;
+  --acc-line:#d2e2ee;
+  --glow1:rgba(140,185,215,.34);
+  --glow2:rgba(180,205,220,.22);
+}
+body[data-who="her"]{
+  --acc:#c07f9b;
+  --acc-deep:#96536f;
+  --acc-soft:#fcf0f5;
+  --acc-line:#f0d9e3;
+  --glow1:rgba(226,168,192,.34);
+  --glow2:rgba(238,205,218,.24);
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+html,body{min-height:100%;}
+body{
+  background:var(--bg);
+  color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  font-size:15px;line-height:1.65;
+  -webkit-font-smoothing:antialiased;
+  padding-bottom:60px;
+  transition:background .5s ease;
+}
+.bg-glow{
+  position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden;
+}
+.bg-glow::before,.bg-glow::after{
+  content:"";position:absolute;border-radius:50%;filter:blur(80px);
+  transition:background .7s ease;
+}
+.bg-glow::before{width:62vw;height:62vw;max-width:760px;max-height:760px;top:-22vw;right:-18vw;background:radial-gradient(circle,var(--glow1),transparent 68%);}
+.bg-glow::after{width:52vw;height:52vw;max-width:640px;max-height:640px;bottom:-16vw;left:-16vw;background:radial-gradient(circle,var(--glow2),transparent 70%);}
+
+.app{position:relative;z-index:1;max-width:920px;margin:0 auto;padding:22px 16px 0;}
+
+/* ---------- header ---------- */
+.top{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:20px;flex-wrap:wrap;}
+.brand{display:flex;align-items:center;gap:11px;}
+.logo{
+  width:40px;height:40px;border-radius:13px;display:flex;align-items:center;justify-content:center;
+  font-size:19px;background:var(--acc-soft);border:1px solid var(--acc-line);
+  transition:background .4s,border-color .4s;
+}
+.brand h1{font-size:16.5px;font-weight:600;letter-spacing:-.01em;line-height:1.3;}
+.brand .sub{font-size:11.5px;color:var(--muted);letter-spacing:.02em;}
+
+.who-switch{
+  display:flex;gap:4px;padding:4px;border-radius:13px;
+  background:rgba(255,255,255,.6);border:1px solid var(--line);
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+}
+.who-btn{
+  border:0;background:transparent;cursor:pointer;font:inherit;font-size:13px;font-weight:500;
+  color:var(--muted);padding:7px 16px;border-radius:9px;display:flex;align-items:center;gap:7px;
+  transition:all .3s cubic-bezier(.4,0,.2,1);
+}
+.who-btn .dot{width:7px;height:7px;border-radius:50%;background:currentColor;opacity:.35;transition:opacity .3s;}
+.who-btn.active{background:#fff;color:var(--ink);box-shadow:0 1px 6px rgba(37,35,31,.09);}
+.who-btn.active .dot{opacity:1;background:var(--acc);}
+
+/* ---------- date bar ---------- */
+.date-bar{display:flex;align-items:center;gap:10px;margin-bottom:16px;}
+.date-bar .nav{
+  width:34px;height:34px;border-radius:11px;border:1px solid var(--line);background:rgba(255,255,255,.7);
+  cursor:pointer;font-size:16px;color:var(--ink2);display:flex;align-items:center;justify-content:center;
+  transition:all .2s;line-height:1;
+}
+.date-bar .nav:hover{background:#fff;border-color:var(--acc-line);color:var(--acc-deep);}
+.date-label{display:flex;align-items:baseline;gap:9px;flex:0 1 auto;}
+.date-label b{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;}
+.date-label span{font-size:12px;color:var(--muted);white-space:nowrap;}
+.mini{margin-left:auto;
+  border:1px solid var(--acc-line);background:var(--acc-soft);color:var(--acc-deep);
+  font:inherit;font-size:12.5px;font-weight:500;padding:6px 13px;border-radius:10px;cursor:pointer;
+  transition:all .2s;
+}
+.mini:hover{filter:brightness(.97);}
+
+/* ---------- card base ---------- */
+.card{
+  background:var(--card);
+  border:1px solid rgba(255,255,255,.85);
+  border-radius:var(--radius);
+  box-shadow:var(--shadow);
+  backdrop-filter:blur(22px) saturate(1.35);
+  -webkit-backdrop-filter:blur(22px) saturate(1.35);
+  padding:18px;
+  margin-bottom:14px;
+}
+
+/* ---------- dashboard ---------- */
+.dash{display:grid;grid-template-columns:150px 1fr;gap:20px;align-items:center;}
+.ring-wrap{position:relative;width:150px;height:150px;flex:0 0 auto;}
+.ring{width:150px;height:150px;transform:rotate(-90deg);}
+.ring circle{fill:none;stroke-width:9;stroke-linecap:round;}
+.ring .bg{stroke:var(--acc-soft);}
+.ring .fg{
+  stroke:var(--acc);
+  transition:stroke-dashoffset .7s cubic-bezier(.4,0,.2,1),stroke .4s;
+}
+.ring-center{
+  position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  pointer-events:none;
+}
+.ring-center .big{font-size:27px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1.1;}
+.ring-center .lab{font-size:10.5px;color:var(--muted);letter-spacing:.06em;margin-top:2px;}
+
+.dash-right{min-width:0;}
+.kv-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px;}
+.kv{background:rgba(255,255,255,.55);border:1px solid var(--line);border-radius:11px;padding:8px 10px;}
+.kv .k{font-size:10.5px;color:var(--faint);letter-spacing:.03em;}
+.kv .v{font-size:15.5px;font-weight:600;margin-top:1px;font-variant-numeric:tabular-nums;letter-spacing:-.01em;}
+.kv .v small{font-size:10.5px;font-weight:400;color:var(--muted);margin-left:1px;}
+.kv.hl .v{color:var(--acc-deep);}
+
+.macros{display:flex;flex-direction:column;gap:9px;}
+.macro{display:grid;grid-template-columns:34px 1fr 82px;align-items:center;gap:9px;}
+.macro .mn{font-size:11.5px;color:var(--muted);font-weight:500;}
+.macro .mbar{height:7px;border-radius:5px;background:rgba(37,35,31,.055);overflow:hidden;}
+.macro .mfill{height:100%;border-radius:5px;width:0;transition:width .6s cubic-bezier(.4,0,.2,1);}
+.macro .mv{font-size:11.5px;color:var(--ink2);text-align:right;font-variant-numeric:tabular-nums;}
+.macro .mv b{color:var(--ink);font-weight:600;}
+.macro.p .mfill{background:linear-gradient(90deg,#7aa6c4,#5b87a8);}
+.macro.c .mfill{background:linear-gradient(90deg,#c9b98e,#b0a074);}
+.macro.f .mfill{background:linear-gradient(90deg,#d9b9a5,#c6a08a);}
+body[data-who="her"] .macro.p .mfill{background:linear-gradient(90deg,#ddb0c3,#c88aa4);}
+
+.dash-foot{
+  margin-top:14px;padding-top:12px;border-top:1px dashed var(--line);
+  font-size:11.5px;color:var(--muted);display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;
+}
+.dash-foot b{color:var(--ink2);font-weight:600;}
+.dash-foot .sep{color:var(--faint);}
+.dash-foot .warnflag{color:var(--warn);font-weight:600;}
+
+.advice{
+  margin-top:10px;display:flex;flex-direction:column;gap:5px;
+}
+.advice .ad{
+  display:flex;align-items:flex-start;gap:8px;
+  background:var(--acc-soft);border:1px solid var(--acc-line);border-radius:11px;
+  padding:8px 12px;font-size:12px;color:var(--acc-deep);line-height:1.6;
+  transition:background .4s,border-color .4s;
+}
+.advice .ad b{font-weight:600;}
+.advice .ad.warn{background:var(--warn-soft);border-color:rgba(184,86,42,.16);color:#7a3d1e;}
+.advice .ad .ai{flex:0 0 auto;opacity:.75;font-size:11px;margin-top:1px;}
+.advice:empty{display:none;}
+
+/* ---------- meals ---------- */
+.meals-head{display:flex;align-items:baseline;justify-content:space-between;margin:22px 2px 10px;}
+.meals-head h2{font-size:14px;font-weight:600;letter-spacing:-.01em;}
+.meals-head .sum{font-size:12px;color:var(--muted);}
+
+.meal{background:var(--card);border:1px solid rgba(255,255,255,.85);border-radius:var(--radius);
+  box-shadow:var(--shadow);backdrop-filter:blur(22px) saturate(1.35);-webkit-backdrop-filter:blur(22px) saturate(1.35);
+  margin-bottom:10px;overflow:hidden;}
+.meal-h{display:flex;align-items:center;gap:10px;padding:13px 16px;cursor:pointer;user-select:none;}
+.meal-h .mi{width:26px;height:26px;border-radius:9px;background:var(--acc-soft);border:1px solid var(--acc-line);
+  display:flex;align-items:center;justify-content:center;font-size:12.5px;flex:0 0 auto;transition:background .4s,border-color .4s;}
+.meal-h .mt{font-size:13.5px;font-weight:600;}
+.meal-h .mk{font-size:11px;color:var(--faint);margin-left:-4px;}
+.meal-h .mc{margin-left:auto;font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums;}
+.meal-h .mc b{color:var(--ink);font-weight:600;font-size:13.5px;}
+.meal-add{
+  border:1px dashed var(--acc-line);background:var(--acc-soft);color:var(--acc-deep);
+  width:26px;height:26px;border-radius:9px;font-size:15px;line-height:1;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;flex:0 0 auto;transition:all .2s;
+}
+.meal-add:hover{filter:brightness(.96);transform:scale(1.06);}
+.meal-body{padding:0 10px 6px;display:none;}
+.meal.open .meal-body{display:block;}
+.meal-empty{padding:14px 6px 16px;font-size:12.5px;color:var(--faint);text-align:center;}
+
+.fitem{display:flex;align-items:center;gap:10px;padding:9px 8px;border-radius:10px;transition:background .2s;}
+.fitem:hover{background:rgba(37,35,31,.028);}
+.fitem .fi-main{flex:1;min-width:0;}
+.fitem .fi-n{font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.fitem .fi-s{font-size:11px;color:var(--faint);margin-top:1px;font-variant-numeric:tabular-nums;}
+.fitem .fi-k{font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--ink2);}
+.fitem .fi-k small{font-size:10px;font-weight:400;color:var(--faint);margin-left:1px;}
+.fitem .fi-del{
+  border:0;background:transparent;color:var(--faint);cursor:pointer;font-size:15px;line-height:1;
+  width:24px;height:24px;border-radius:7px;transition:all .2s;flex:0 0 auto;
+}
+.fitem .fi-del:hover{background:var(--warn-soft);color:var(--warn);}
+
+/* ---------- week trend ---------- */
+.trend-h{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:14px;}
+.trend-h h2{font-size:14px;font-weight:600;}
+.trend-h .lg{font-size:11px;color:var(--faint);}
+.bars{display:grid;grid-template-columns:repeat(7,1fr);gap:7px;align-items:end;height:112px;}
+.bcol{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:5px;}
+.bcol .bwrap{width:100%;flex:1;display:flex;align-items:flex-end;justify-content:center;}
+.bcol .bar{width:74%;max-width:26px;min-height:2px;border-radius:5px 5px 3px 3px;
+  background:linear-gradient(180deg,var(--acc),var(--acc-deep));opacity:.85;
+  transition:height .5s cubic-bezier(.4,0,.2,1);position:relative;}
+.bcol .bar.over{background:linear-gradient(180deg,#d98a5c,#b8562a);}
+.bcol .bl{font-size:10px;color:var(--faint);font-variant-numeric:tabular-nums;}
+.bcol .bd{font-size:9.5px;color:var(--faint);opacity:.8;}
+.bcol.today .bl{color:var(--acc-deep);font-weight:600;}
+
+/* ---------- settings btn ---------- */
+.fab-row{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap;}
+.btn{
+  border:1px solid var(--line);background:rgba(255,255,255,.72);color:var(--ink2);
+  font:inherit;font-size:12.5px;padding:9px 15px;border-radius:11px;cursor:pointer;transition:all .2s;
+  display:inline-flex;align-items:center;gap:6px;
+}
+.btn:hover{background:#fff;border-color:var(--acc-line);color:var(--acc-deep);}
+.btn.primary{background:var(--acc);border-color:var(--acc);color:#fff;}
+.btn.primary:hover{filter:brightness(1.05);color:#fff;}
+
+/* ---------- modal ---------- */
+.modal{position:fixed;inset:0;z-index:100;display:none;align-items:flex-end;justify-content:center;
+  background:rgba(37,35,31,.34);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);padding:0;}
+.modal.show{display:flex;}
+@media(min-width:640px){.modal{align-items:center;padding:24px;}}
+.sheet{
+  background:#fdfdfc;width:100%;max-width:520px;max-height:88vh;border-radius:22px 22px 0 0;
+  display:flex;flex-direction:column;overflow:hidden;
+  box-shadow:0 -8px 40px rgba(37,35,31,.16);
+  animation:sheetUp .3s cubic-bezier(.2,.9,.3,1);
+}
+@media(min-width:640px){.sheet{border-radius:22px;max-height:82vh;}}
+@keyframes sheetUp{from{transform:translateY(24px);opacity:.6;}to{transform:translateY(0);opacity:1;}}
+.sheet-h{padding:14px 18px 11px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;flex:0 0 auto;}
+.sheet-h h3{font-size:15px;font-weight:600;flex:1;}
+.sheet-h .x{border:0;background:rgba(37,35,31,.05);color:var(--ink2);width:28px;height:28px;border-radius:9px;
+  cursor:pointer;font-size:16px;line-height:1;display:flex;align-items:center;justify-content:center;}
+.sheet-b{padding:14px 18px 22px;overflow-y:auto;flex:1;min-height:0;-webkit-overflow-scrolling:touch;}
+.sheet-f{padding:10px 18px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line);flex:0 0 auto;display:flex;gap:9px;}
+.sheet-f .btn{flex:1;justify-content:center;padding:12px;font-size:13.5px;}
+
+.search-box{position:relative;margin-bottom:10px;}
+.search-box input{
+  width:100%;border:1px solid var(--line);background:#fff;border-radius:12px;
+  padding:11px 13px 11px 36px;font:inherit;font-size:14px;color:var(--ink);outline:none;transition:border-color .2s;
+}
+.search-box input:focus{border-color:var(--acc);}
+.search-box::before{content:"⌕";position:absolute;left:14px;top:50%;transform:translateY(-50%);
+  color:var(--faint);font-size:16px;line-height:1;}
+
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;margin-bottom:8px;scrollbar-width:none;}
+.chips::-webkit-scrollbar{display:none;}
+.chip{border:1px solid var(--line);background:#fff;color:var(--muted);font:inherit;font-size:12px;
+  padding:6px 12px;border-radius:9px;cursor:pointer;white-space:nowrap;transition:all .2s;}
+.chip.active{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:500;}
+
+.flist{display:flex;flex-direction:column;gap:1px;}
+.frow{display:flex;align-items:center;gap:10px;padding:10px 9px;border-radius:10px;cursor:pointer;transition:background .15s;}
+.frow:hover{background:var(--acc-soft);}
+.frow .fr-n{flex:1;font-size:13.5px;min-width:0;}
+.frow .fr-n i{font-style:normal;font-size:10.5px;color:var(--faint);margin-left:6px;}
+.frow .fr-k{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap;}
+
+.amt-box{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px;}
+.amt-head{display:flex;align-items:baseline;gap:8px;margin-bottom:12px;}
+.amt-head .an{font-size:15px;font-weight:600;}
+.amt-head .ap{font-size:11.5px;color:var(--muted);margin-left:auto;font-variant-numeric:tabular-nums;}
+.seg{display:flex;gap:3px;background:rgba(37,35,31,.045);border-radius:10px;padding:3px;margin-bottom:12px;}
+.seg button{flex:1;border:0;background:transparent;font:inherit;font-size:12.5px;color:var(--muted);
+  padding:7px;border-radius:8px;cursor:pointer;transition:all .2s;}
+.seg button.active{background:#fff;color:var(--ink);font-weight:600;box-shadow:0 1px 4px rgba(37,35,31,.08);}
+.seg button:disabled{opacity:.34;cursor:not-allowed;}
+.amt-in{display:flex;align-items:center;gap:8px;}
+.amt-in input{
+  flex:1;border:1px solid var(--line);border-radius:11px;padding:12px 13px;font:inherit;font-size:17px;
+  font-weight:600;color:var(--ink);outline:none;text-align:center;font-variant-numeric:tabular-nums;background:#fff;
+}
+.amt-in input:focus{border-color:var(--acc);}
+.amt-in .unit{font-size:12.5px;color:var(--muted);flex:0 0 auto;}
+.quick{display:flex;gap:6px;margin-top:9px;flex-wrap:wrap;}
+.quick button{border:1px solid var(--line);background:#fff;font:inherit;font-size:11.5px;color:var(--muted);
+  padding:5px 10px;border-radius:8px;cursor:pointer;transition:all .15s;}
+.quick button:hover{border-color:var(--acc);color:var(--acc-deep);}
+
+.preview{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:12px;}
+.preview div{text-align:center;background:rgba(37,35,31,.025);border-radius:9px;padding:7px 4px;}
+.preview .pv{font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;}
+.preview .pk{font-size:10px;color:var(--faint);margin-top:1px;}
+
+/* settings */
+.set-row{display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);}
+.set-row:last-child{border-bottom:0;}
+.set-row label{font-size:13px;color:var(--ink2);flex:1;}
+.set-row label small{display:block;font-size:10.5px;color:var(--faint);margin-top:1px;font-weight:400;}
+.set-row input,.set-row select{
+  width:110px;flex:0 0 auto;border:1px solid var(--line);background:#fff;border-radius:10px;
+  padding:8px 10px;font:inherit;font-size:13.5px;color:var(--ink);outline:none;text-align:right;
+  font-variant-numeric:tabular-nums;
+}
+.set-row input:focus,.set-row select:focus{border-color:var(--acc);}
+.set-row .tw{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--faint);}
+.calc-note{background:var(--acc-soft);border-radius:12px;padding:11px 13px;font-size:11px;color:var(--acc-deep);
+  line-height:1.62;margin-top:10px;border:1px solid var(--acc-line);}
+.calc-note b{font-weight:600;}
+.calc-note code{font-family:ui-monospace,monospace;font-size:11px;}
+
+.tipbox{background:var(--warn-soft);border-radius:12px;padding:11px 13px;font-size:11.5px;color:#7a3d1e;
+  line-height:1.7;margin-bottom:12px;border:1px solid rgba(184,86,42,.13);}
+
+.field{margin-bottom:11px;}
+.field label{display:block;font-size:11.5px;color:var(--muted);margin-bottom:5px;}
+.field input{width:100%;border:1px solid var(--line);background:#fff;border-radius:11px;padding:11px 12px;
+  font:inherit;font-size:14px;color:var(--ink);outline:none;}
+.field input:focus{border-color:var(--acc);}
+.field-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+
+.toast{
+  position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top));transform:translate(-50%,-16px);z-index:300;
+  background:rgba(37,35,31,.92);color:#fff;font-size:12.5px;padding:10px 18px;border-radius:12px;
+  opacity:0;pointer-events:none;transition:all .28s cubic-bezier(.2,.9,.3,1);backdrop-filter:blur(8px);
+  max-width:86vw;text-align:center;box-shadow:0 6px 24px rgba(37,35,31,.18);
+}
+.toast.show{opacity:1;transform:translate(-50%,0);}
+
+@media(max-width:560px){
+  .dash{grid-template-columns:1fr;gap:16px;}
+  .ring-wrap{margin:0 auto;}
+  .kv-row{grid-template-columns:repeat(3,1fr);}
+  .kv .v{font-size:14px;}
+  .app{padding:16px 13px 0;}
+  .brand h1{font-size:15px;}
+  .btn{font-size:12px;padding:8px 10px;}
+  .fab-row{gap:6px;}
+}
+</style>
+</head>
+<body data-who="me">
+<div class="bg-glow"></div>
+
+<div class="app">
+  <header class="top">
+    <div class="brand">
+      <div class="logo">🥗</div>
+      <div>
+        <h1>饮食记录</h1>
+        <div class="sub">双人 · 热量 / 蛋白 / 碳水 / 脂肪</div>
+      </div>
+    </div>
+    <div class="who-switch">
+      <button class="who-btn active" data-who="me"><span class="dot"></span><span id="nameMe">我</span></button>
+      <button class="who-btn" data-who="her"><span class="dot"></span><span id="nameHer">她</span></button>
+    </div>
+  </header>
+
+  <div class="date-bar">
+    <button class="nav" id="prevDay">‹</button>
+    <div class="date-label">
+      <b id="dateText">—</b>
+      <span id="weekText"></span>
+    </div>
+    <button class="nav" id="nextDay">›</button>
+    <button class="mini" id="todayBtn">今天</button>
+  </div>
+
+  <section class="card" style="padding:18px 18px 14px">
+    <div class="dash">
+      <div class="ring-wrap">
+        <svg class="ring" viewBox="0 0 150 150">
+          <circle class="bg" cx="75" cy="75" r="62"></circle>
+          <circle class="fg" id="ringFg" cx="75" cy="75" r="62" stroke-dasharray="389.56" stroke-dashoffset="389.56"></circle>
+        </svg>
+        <div class="ring-center">
+          <div class="big" id="ringVal">0</div>
+          <div class="lab" id="ringLab">剩余可吃 kcal</div>
+        </div>
+      </div>
+      <div class="dash-right">
+        <div class="kv-row">
+          <div class="kv"><div class="k">目标摄入</div><div class="v" id="kvTarget">—<small>kcal</small></div></div>
+          <div class="kv"><div class="k">已摄入</div><div class="v" id="kvEaten">—<small>kcal</small></div></div>
+          <div class="kv hl"><div class="k">还能吃</div><div class="v" id="kvDef">—<small>kcal</small></div></div>
+        </div>
+        <div class="macros">
+          <div class="macro p">
+            <div class="mn">蛋白</div>
+            <div class="mbar"><div class="mfill" id="barP"></div></div>
+            <div class="mv"><b id="valP">0</b> / <span id="tgtP">0</span> g</div>
+          </div>
+          <div class="macro c">
+            <div class="mn">碳水</div>
+            <div class="mbar"><div class="mfill" id="barC"></div></div>
+            <div class="mv"><b id="valC">0</b> / <span id="tgtC">0</span> g</div>
+          </div>
+          <div class="macro f">
+            <div class="mn">脂肪</div>
+            <div class="mbar"><div class="mfill" id="barF"></div></div>
+            <div class="mv"><b id="valF">0</b> / <span id="tgtF">0</span> g</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="dash-foot" id="dashFoot"></div>
+    <div class="advice" id="adviceBox"></div>
+  </section>
+
+  <div class="meals-head">
+    <h2>今日记录</h2>
+    <div class="sum" id="mealSum"></div>
+  </div>
+
+  <div id="mealList"></div>
+
+  <section class="card" style="margin-top:18px">
+    <div class="trend-h">
+      <h2>近 7 天摄入</h2>
+      <div class="lg">灰线 = 目标摄入</div>
+    </div>
+    <div class="bars" id="trendBars"></div>
+  </section>
+
+  <div class="fab-row">
+    <button class="btn" id="openSet">⚙ 目标设置</button>
+    <button class="btn" id="openCustom">＋ 自定义食物</button>
+    <button class="btn" id="exportBtn">⤓ 导出数据</button>
+    <button class="btn" id="importBtn">⤒ 导入数据</button>
+    <input type="file" id="importFile" accept=".json" style="display:none">
+  </div>
+</div>
+
+<!-- ===== 食物选择 ===== -->
+<div class="modal" id="foodModal">
+  <div class="sheet">
+    <div class="sheet-h">
+      <h3 id="foodModalTitle">选择食物</h3>
+      <button class="x" data-close>✕</button>
+    </div>
+    <div class="sheet-b">
+      <div class="search-box"><input type="text" id="foodSearch" placeholder="搜食物名，如 鸡胸、米饭、香蕉" autocomplete="off"></div>
+      <div class="chips" id="catChips"></div>
+      <div class="flist" id="foodList"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 份量输入 ===== -->
+<div class="modal" id="amtModal">
+  <div class="sheet">
+    <div class="sheet-h">
+      <h3>记录份量</h3>
+      <button class="x" data-close>✕</button>
+    </div>
+    <div class="sheet-b">
+      <div class="amt-box">
+        <div class="amt-head">
+          <div class="an" id="amtName">—</div>
+          <div class="ap" id="amtPer">—</div>
+        </div>
+        <div class="seg" id="amtSeg">
+          <button class="active" data-mode="g">按克重</button>
+          <button data-mode="u">按个数 / 份</button>
+        </div>
+        <div class="amt-in">
+          <input type="number" id="amtInput" value="100" min="1" step="1" inputmode="decimal">
+          <div class="unit" id="amtUnit">克</div>
+        </div>
+        <div class="quick" id="amtQuick"></div>
+        <div class="preview">
+          <div><div class="pv" id="pvK">0</div><div class="pk">kcal</div></div>
+          <div><div class="pv" id="pvP">0</div><div class="pk">蛋白 g</div></div>
+          <div><div class="pv" id="pvC">0</div><div class="pk">碳水 g</div></div>
+          <div><div class="pv" id="pvF">0</div><div class="pk">脂肪 g</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="sheet-f">
+      <button class="btn" data-close>取消</button>
+      <button class="btn primary" id="amtConfirm">加入记录</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 目标设置 ===== -->
+<div class="modal" id="setModal">
+  <div class="sheet">
+    <div class="sheet-h">
+      <h3 id="setTitle">目标设置</h3>
+      <button class="x" data-close>✕</button>
+    </div>
+    <div class="sheet-b">
+      <div class="tipbox" id="setTip"></div>
+      <div class="set-row"><label>身高<small>厘米</small></label><input type="number" id="setH" step="0.5"></div>
+      <div class="set-row"><label>体重<small>公斤，每周更新一次</small></label><input type="number" id="setW" step="0.1"></div>
+      <div class="set-row"><label>年龄<small>影响基础代谢计算</small></label><input type="number" id="setAge" step="1"></div>
+      <div class="set-row">
+        <label>活动水平<small>决定每日总消耗</small></label>
+        <select id="setAct" style="width:140px;text-align:left">
+          <option value="1.2">久坐 1.2</option>
+          <option value="1.375">轻度 1.375</option>
+          <option value="1.55">中度 1.55</option>
+          <option value="1.725">高度 1.725</option>
+          <option value="1.9">极高 1.9</option>
+        </select>
+      </div>
+      <div class="set-row"><label>每日热量缺口<small>目标，单位 kcal</small></label><input type="number" id="setDef" step="50"></div>
+      <div class="set-row"><label>蛋白系数<small>克 / 公斤体重，减脂期 1.6–2.2</small></label><input type="number" id="setPc" step="0.05"></div>
+      <div class="set-row"><label>脂肪系数<small>克 / 公斤体重，建议 0.7–1.0</small></label><input type="number" id="setFc" step="0.05"></div>
+      <div class="calc-note" id="calcNote"></div>
+    </div>
+    <div class="sheet-f">
+      <button class="btn" data-close>取消</button>
+      <button class="btn primary" id="setSave">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 自定义食物 ===== -->
+<div class="modal" id="customModal">
+  <div class="sheet">
+    <div class="sheet-h">
+      <h3>自定义食物</h3>
+      <button class="x" data-close>✕</button>
+    </div>
+    <div class="sheet-b">
+      <div class="tipbox">按每 100 克填营养值。营养成分表上的「每份」要先换算成每 100g。</div>
+      <div class="field"><label>食物名称</label><input type="text" id="cuName" placeholder="例如：妈妈牌红烧肉"></div>
+      <div class="field-row">
+        <div class="field"><label>热量 kcal / 100g</label><input type="number" id="cuK" placeholder="0"></div>
+        <div class="field"><label>蛋白 g / 100g</label><input type="number" id="cuP" placeholder="0"></div>
+      </div>
+      <div class="field-row">
+        <div class="field"><label>碳水 g / 100g</label><input type="number" id="cuC" placeholder="0"></div>
+        <div class="field"><label>脂肪 g / 100g</label><input type="number" id="cuF" placeholder="0"></div>
+      </div>
+      <div class="field-row">
+        <div class="field"><label>份量单位（可空）</label><input type="text" id="cuUnit" placeholder="个 / 份 / 碗"></div>
+        <div class="field"><label>一份多少克（可空）</label><input type="number" id="cuUnitG" placeholder="0"></div>
+      </div>
+    </div>
+    <div class="sheet-f">
+      <button class="btn" data-close>取消</button>
+      <button class="btn primary" id="cuSave">保存并记录</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+
+/* =========================================================
+   食物库：每 100g（可食部）的热量 / 蛋白 / 碳水 / 脂肪
+   数据来源：中国食物成分表（第 6 版）与常见包装营养成分表
+   ========================================================= */
+const FOODS = [
+  // ---- 蛋白质 ----
+  {n:"鸡胸肉（生）",c:"蛋白",k:133,p:19.4,cb:2.5,f:5.0},
+  {n:"鸡胸肉（熟）",c:"蛋白",k:165,p:31.0,cb:0,f:3.6},
+  {n:"鸡蛋（全蛋）",c:"蛋白",k:143,p:12.6,cb:1.1,f:9.5,u:"个",ug:50},
+  {n:"蛋清",c:"蛋白",k:48,p:11.0,cb:0.6,f:0.2,u:"个",ug:33},
+  {n:"牛里脊（生）",c:"蛋白",k:107,p:22.0,cb:0,f:3.3},
+  {n:"牛肉（肥瘦）",c:"蛋白",k:125,p:19.9,cb:2.0,f:4.2},
+  {n:"猪里脊",c:"蛋白",k:155,p:20.2,cb:0.7,f:7.9},
+  {n:"虾仁",c:"蛋白",k:93,p:18.6,cb:2.8,f:0.8},
+  {n:"龙利鱼",c:"蛋白",k:83,p:17.7,cb:0,f:1.4},
+  {n:"巴沙鱼",c:"蛋白",k:90,p:15.0,cb:0,f:3.0},
+  {n:"三文鱼",c:"蛋白",k:139,p:17.2,cb:0,f:7.8},
+  {n:"鳕鱼",c:"蛋白",k:88,p:20.4,cb:0.5,f:0.5},
+  {n:"鸭腿（去皮）",c:"蛋白",k:135,p:19.0,cb:0,f:6.0,u:"根",ug:150},
+  {n:"鸡腿（去皮）",c:"蛋白",k:146,p:20.0,cb:0,f:7.0,u:"个",ug:110},
+  {n:"金枪鱼罐头（水浸）",c:"蛋白",k:116,p:25.5,cb:0,f:0.8},
+  {n:"北豆腐",c:"蛋白",k:116,p:12.2,cb:3.0,f:4.8},
+  {n:"南豆腐",c:"蛋白",k:87,p:6.2,cb:3.4,f:4.2},
+  {n:"毛豆",c:"蛋白",k:131,p:13.1,cb:10.5,f:5.0},
+  {n:"乳清蛋白粉",c:"蛋白",k:400,p:80.0,cb:8.0,f:5.0,u:"勺",ug:30},
+  {n:"火腿肠",c:"蛋白",k:212,p:14.0,cb:15.6,f:10.4,u:"根",ug:45},
+
+  // ---- 主食 ----
+  {n:"米饭（熟）",c:"主食",k:116,p:2.6,cb:25.9,f:0.3,u:"碗",ug:150},
+  {n:"糙米饭（熟）",c:"主食",k:112,p:2.6,cb:23.5,f:0.9,u:"碗",ug:150},
+  {n:"荞麦面（熟）",c:"主食",k:130,p:4.8,cb:26.0,f:0.9,u:"块",ug:100},
+  {n:"挂面（熟）",c:"主食",k:110,p:3.5,cb:22.5,f:0.3,u:"碗",ug:200},
+  {n:"意大利面（熟）",c:"主食",k:158,p:5.8,cb:30.9,f:0.9,u:"份",ug:150},
+  {n:"红薯",c:"主食",k:86,p:1.6,cb:20.1,f:0.2,u:"个",ug:200},
+  {n:"紫薯",c:"主食",k:82,p:1.9,cb:18.9,f:0.2,u:"个",ug:180},
+  {n:"土豆",c:"主食",k:77,p:2.0,cb:17.2,f:0.1,u:"个",ug:150},
+  {n:"玉米（鲜）",c:"主食",k:112,p:4.0,cb:22.8,f:1.2,u:"根",ug:200},
+  {n:"燕麦片（干）",c:"主食",k:377,p:15.0,cb:66.0,f:6.7,u:"勺",ug:15},
+  {n:"全麦面包",c:"主食",k:246,p:9.0,cb:45.0,f:3.3,u:"片",ug:35},
+  {n:"白吐司",c:"主食",k:280,p:8.0,cb:50.0,f:5.0,u:"片",ug:35},
+  {n:"肉松面包",c:"主食",k:274,p:8.0,cb:45.0,f:7.0,u:"个",ug:80},
+  {n:"馒头",c:"主食",k:223,p:7.0,cb:47.0,f:1.1,u:"个",ug:100},
+  {n:"藜麦（熟）",c:"主食",k:120,p:4.4,cb:21.3,f:1.9,u:"碗",ug:150},
+  {n:"手抓饼",c:"主食",k:320,p:7.0,cb:38.0,f:15.0,u:"张",ug:100},
+  {n:"米线（熟）",c:"主食",k:110,p:1.5,cb:24.5,f:0.2,u:"碗",ug:250},
+
+  // ---- 蔬菜 ----
+  {n:"西兰花",c:"蔬菜",k:36,p:4.1,cb:4.3,f:0.6},
+  {n:"菠菜",c:"蔬菜",k:28,p:2.6,cb:4.5,f:0.3},
+  {n:"生菜",c:"蔬菜",k:15,p:1.3,cb:2.0,f:0.3},
+  {n:"番茄",c:"蔬菜",k:20,p:0.9,cb:4.0,f:0.2,u:"个",ug:150},
+  {n:"黄瓜",c:"蔬菜",k:16,p:0.8,cb:2.9,f:0.2,u:"根",ug:200},
+  {n:"娃娃菜",c:"蔬菜",k:13,p:1.5,cb:2.4,f:0.2},
+  {n:"大白菜",c:"蔬菜",k:20,p:1.5,cb:3.2,f:0.1},
+  {n:"香菇",c:"蔬菜",k:26,p:2.2,cb:5.2,f:0.3},
+  {n:"青椒",c:"蔬菜",k:22,p:1.0,cb:5.4,f:0.2},
+  {n:"芹菜",c:"蔬菜",k:22,p:1.2,cb:4.5,f:0.2},
+  {n:"芦笋",c:"蔬菜",k:22,p:2.6,cb:4.1,f:0.1},
+  {n:"四季豆",c:"蔬菜",k:31,p:2.0,cb:5.7,f:0.4},
+  {n:"洋葱",c:"蔬菜",k:40,p:1.1,cb:9.0,f:0.2},
+  {n:"胡萝卜",c:"蔬菜",k:41,p:0.9,cb:9.6,f:0.2},
+  {n:"冬瓜",c:"蔬菜",k:12,p:0.4,cb:2.6,f:0.2},
+  {n:"海带（鲜）",c:"蔬菜",k:17,p:1.2,cb:2.1,f:0.1},
+  {n:"木耳（水发）",c:"蔬菜",k:27,p:1.5,cb:6.0,f:0.2},
+  {n:"金针菇",c:"蔬菜",k:32,p:2.4,cb:6.0,f:0.4},
+
+  // ---- 水果 ----
+  {n:"香蕉",c:"水果",k:93,p:1.4,cb:22.0,f:0.2,u:"根",ug:100},
+  {n:"苹果",c:"水果",k:53,p:0.4,cb:13.7,f:0.2,u:"个",ug:200},
+  {n:"橙子",c:"水果",k:48,p:0.8,cb:11.1,f:0.2,u:"个",ug:200},
+  {n:"蓝莓",c:"水果",k:57,p:0.7,cb:14.5,f:0.3,u:"盒",ug:125},
+  {n:"猕猴桃",c:"水果",k:61,p:0.8,cb:14.5,f:0.6,u:"个",ug:80},
+  {n:"草莓",c:"水果",k:32,p:0.7,cb:7.7,f:0.3},
+  {n:"西瓜",c:"水果",k:31,p:0.6,cb:7.9,f:0.1},
+  {n:"葡萄",c:"水果",k:44,p:0.5,cb:10.3,f:0.2},
+  {n:"梨",c:"水果",k:51,p:0.4,cb:13.3,f:0.2,u:"个",ug:250},
+  {n:"火龙果",c:"水果",k:55,p:1.1,cb:13.3,f:0.2,u:"个",ug:300},
+
+  // ---- 乳品 ----
+  {n:"希腊酸奶（0糖0脂）",c:"乳品",k:60,p:10.0,cb:3.6,f:0.4,u:"杯",ug:150},
+  {n:"无糖酸奶",c:"乳品",k:60,p:3.5,cb:4.5,f:3.0,u:"杯",ug:150},
+  {n:"全脂牛奶",c:"乳品",k:54,p:3.0,cb:3.4,f:3.2,u:"盒",ug:250},
+  {n:"脱脂牛奶",c:"乳品",k:33,p:3.4,cb:4.9,f:0.2,u:"盒",ug:250},
+  {n:"奶酪片",c:"乳品",k:328,p:22.5,cb:3.5,f:25.0,u:"片",ug:20},
+  {n:"豆浆（无糖）",c:"乳品",k:31,p:3.0,cb:1.2,f:1.6,u:"杯",ug:250},
+
+  // ---- 油脂调味 ----
+  {n:"橄榄油",c:"油脂",k:899,p:0,cb:0,f:99.9,u:"勺",ug:10},
+  {n:"芝麻酱",c:"油脂",k:630,p:19.0,cb:22.0,f:52.0,u:"勺",ug:15},
+  {n:"花生酱",c:"油脂",k:588,p:25.0,cb:19.0,f:50.0,u:"勺",ug:15},
+  {n:"辣油",c:"油脂",k:900,p:0,cb:0,f:100,u:"勺",ug:5},
+  {n:"沙拉酱（蛋黄）",c:"油脂",k:724,p:1.0,cb:3.0,f:78.0,u:"勺",ug:15},
+  {n:"生抽",c:"油脂",k:63,p:5.6,cb:10.1,f:0.1,u:"勺",ug:10},
+  {n:"白糖",c:"油脂",k:400,p:0,cb:100,f:0,u:"勺",ug:10},
+
+  // ---- 加餐 / 外食 ----
+  {n:"混合坚果",c:"加餐",k:590,p:18.0,cb:20.0,f:52.0,u:"把",ug:25},
+  {n:"杏仁",c:"加餐",k:578,p:21.0,cb:22.0,f:50.0,u:"把",ug:25},
+  {n:"核桃",c:"加餐",k:646,p:14.9,cb:19.1,f:58.8,u:"个",ug:10},
+  {n:"蛋白棒",c:"加餐",k:380,p:30.0,cb:30.0,f:13.0,u:"根",ug:60},
+  {n:"麻辣拌（参考值）",c:"加餐",k:120,p:6.0,cb:12.0,f:5.0,u:"份",ug:300},
+  {n:"牛肉汉堡",c:"加餐",k:250,p:13.0,cb:25.0,f:11.0,u:"个",ug:200},
+  {n:"奶茶（全糖）",c:"加餐",k:90,p:1.0,cb:16.0,f:3.0,u:"杯",ug:500},
+  {n:"可乐",c:"加餐",k:43,p:0,cb:10.6,f:0,u:"罐",ug:330},
+  {n:"啤酒",c:"加餐",k:32,p:0.4,cb:3.1,f:0,u:"瓶",ug:500}
+];
+
+const CATS = ["全部","蛋白","主食","蔬菜","水果","乳品","油脂","加餐"];
+const MEALS = [
+  {id:"breakfast",name:"早餐",icon:"☀"},
+  {id:"lunch",name:"午餐",icon:"◐"},
+  {id:"dinner",name:"晚餐",icon:"☾"},
+  {id:"snack",name:"加餐",icon:"○"}
+];
+
+/* ============ 状态 ============ */
+const LS_KEY = "diet_dual_v1";
+
+const defaultState = () => ({
+  who: "me",
+  date: todayStr(),
+  profiles: {
+    me:  {label:"我", sex:"m", h:170, w:73.35, age:30, act:1.55, deficit:500, pCoef:1.98, fCoef:0.76, confirmed:true},
+    her: {label:"她", sex:"f", h:162, w:55.0,  age:26, act:1.375, deficit:400, pCoef:1.60, fCoef:0.80, confirmed:false}
+  },
+  customFoods: [],
+  logs: {}   // { "2026-11-27": { me: [entry], her: [entry] } }
+});
+
+let S = load();
+
+function load(){
+  try{
+    const raw = localStorage.getItem(LS_KEY);
+    if(raw){
+      const d = JSON.parse(raw);
+      const base = defaultState();
+      const pf = Object.assign(base.profiles, d.profiles || {});
+      ["me","her"].forEach(k => {
+        if(pf[k] && pf[k].confirmed === undefined) pf[k].confirmed = (k === "me");
+      });
+      return {
+        who: d.who || "me",
+        date: d.date || todayStr(),
+        profiles: pf,
+        customFoods: d.customFoods || [],
+        logs: d.logs || {}
+      };
+    }
+  }catch(e){ console.warn("读取本地数据失败", e); }
+  return defaultState();
+}
+
+function save(){
+  try{ localStorage.setItem(LS_KEY, JSON.stringify(S)); }
+  catch(e){ toast("本地存储写入失败，可能是隐私模式"); }
+}
+
+/* ============ 工具 ============ */
+function todayStr(d){
+  const t = d || new Date();
+  return t.getFullYear() + "-" + pad(t.getMonth()+1) + "-" + pad(t.getDate());
+}
+function pad(n){ return n<10 ? "0"+n : ""+n; }
+function parseDate(s){ const [y,m,d] = s.split("-").map(Number); return new Date(y, m-1, d); }
+function shiftDate(s, n){ const d = parseDate(s); d.setDate(d.getDate()+n); return todayStr(d); }
+const WEEK_CN = ["周日","周一","周二","周三","周四","周五","周六"];
+function r0(n){ return Math.round(n); }
+function r1(n){ return Math.round(n*10)/10; }
+
+function allFoods(){ return FOODS.concat(S.customFoods); }
+
+function findFood(name){
+  return allFoods().find(f => f.n === name) || null;
+}
+
+/* ============ 计算 ============ */
+function bmr(pf){
+  // Mifflin-St Jeor
+  const base = 10*pf.w + 6.25*pf.h - 5*pf.age;
+  return pf.sex === "m" ? base + 5 : base - 161;
+}
+function tdee(pf){ return bmr(pf) * pf.act; }
+
+function targets(pf){
+  const td = tdee(pf);
+  const eat = Math.max(1200, td - pf.deficit);
+  const p = pf.w * pf.pCoef;
+  const f = pf.w * pf.fCoef;
+  let c = (eat - p*4 - f*9) / 4;
+  if(c < 50) c = 50;
+  return {
+    bmr: bmr(pf), tdee: td, deficit: pf.deficit, eat: eat,
+    p: p, f: f, c: c
+  };
+}
+
+function entries(who, date){
+  const d = S.logs[date];
+  if(!d || !d[who]) return [];
+  return d[who];
+}
+
+function entryNutr(e){
+  const f = findFood(e.name);
+  if(!f) return {k:0,p:0,c:0,f:0};
+  const r = (e.g || 0) / 100;
+  return {k: f.k*r, p: f.p*r, c: f.cb*r, f: f.f*r};
+}
+
+function dayTotals(who, date){
+  const list = entries(who, date);
+  const t = {k:0,p:0,c:0,f:0};
+  list.forEach(e => {
+    const n = entryNutr(e);
+    t.k += n.k; t.p += n.p; t.c += n.c; t.f += n.f;
+  });
+  return t;
+}
+
+/* ============ 渲染：主面板 ============ */
+function render(){
+  document.body.dataset.who = S.who;
+  const pf = S.profiles[S.who];
+  const tg = targets(pf);
+  const tot = dayTotals(S.who, S.date);
+
+  // 顶部名字
+  document.getElementById("nameMe").textContent = S.profiles.me.label || "我";
+  document.getElementById("nameHer").textContent = S.profiles.her.label || "她";
+  document.querySelectorAll(".who-btn").forEach(b => {
+    b.classList.toggle("active", b.dataset.who === S.who);
+  });
+
+  // 日期
+  const d = parseDate(S.date);
+  const isToday = S.date === todayStr();
+  document.getElementById("dateText").textContent = (d.getMonth()+1) + "月" + d.getDate() + "日";
+  document.getElementById("weekText").textContent = WEEK_CN[d.getDay()] + (isToday ? " · 今天" : "");
+  document.getElementById("todayBtn").style.display = isToday ? "none" : "";
+
+  // 环形
+  const C = 2 * Math.PI * 62;
+  const pct = tg.eat > 0 ? Math.min(tot.k / tg.eat, 1) : 0;
+  const ring = document.getElementById("ringFg");
+  ring.setAttribute("stroke-dasharray", C);
+  ring.setAttribute("stroke-dashoffset", C * (1 - pct));
+  ring.style.stroke = tot.k > tg.eat ? "#c07a4e" : "";
+  const rest = Math.round(tg.eat - tot.k);
+  document.getElementById("ringVal").textContent = rest >= 0 ? rest : "+" + Math.abs(rest);
+  document.getElementById("ringLab").textContent = rest >= 0 ? "剩余可吃 kcal" : "已超出 kcal";
+
+  // 三个数值
+  document.getElementById("kvTarget").innerHTML = r0(tg.eat) + "<small>kcal</small>";
+  document.getElementById("kvEaten").innerHTML = r0(tot.k) + "<small>kcal</small>";
+  const realDef = Math.round(tg.tdee - tot.k);
+  const left = Math.round(tg.eat - tot.k);
+  const defEl = document.getElementById("kvDef");
+  defEl.innerHTML = (left < 0 ? "-" : "") + Math.abs(left) + "<small>kcal</small>";
+  defEl.style.color = left < 0 ? "var(--warn)" : "";
+
+  // 营养素
+  setMacro("P", tot.p, tg.p);
+  setMacro("C", tot.c, tg.c);
+  setMacro("F", tot.f, tg.f);
+
+  // 脚注
+  document.getElementById("dashFoot").innerHTML =
+    "<span>基础代谢 <b>" + r0(tg.bmr) + "</b></span>" +
+    "<span class='sep'>·</span>" +
+    "<span>日总消耗 <b>" + r0(tg.tdee) + "</b></span>" +
+    "<span class='sep'>·</span>" +
+    "<span>实际缺口 <b>" + realDef + "</b>（目标 " + tg.deficit + "）</span>" +
+    "<span class='sep'>·</span>" +
+    "<span>体重 <b>" + pf.w + "</b>kg</span>" +
+    (pf.confirmed ? "" : "<span class='sep'>·</span><span class='warnflag'>数据待核实</span>");
+
+  renderAdvice(tot, tg, pf);
+
+  renderMeals(tot);
+  renderTrend();
+
+  document.getElementById("mealSum").textContent =
+    entries(S.who, S.date).length + " 项 · " + r0(tot.k) + " kcal";
+}
+
+function setMacro(key, val, tgt){
+  const bar = document.getElementById("bar" + key);
+  const pct = tgt > 0 ? Math.min(val / tgt * 100, 100) : 0;
+  bar.style.width = pct + "%";
+  document.getElementById("val" + key).textContent = r0(val);
+  document.getElementById("tgt" + key).textContent = r0(tgt);
+  if(val > tgt * 1.08) bar.style.filter = "saturate(1.4) brightness(.92)";
+  else bar.style.filter = "";
+}
+
+function renderAdvice(tot, tg, pf){
+  const out = [];
+  const pGap = tg.p - tot.p;
+  const cGap = tg.c - tot.c;
+  const fGap = tg.f - tot.f;
+  const kLeft = tg.eat - tot.k;
+
+  if(!pf.confirmed){
+    out.push({t:"她的身高、体重、年龄目前是占位默认值。点下面「目标设置」换成真实数据，否则目标摄入整条都是错的。", w:true});
+  }
+
+  if(tot.k === 0){
+    out.push({t:"今天还没开始记。先按目标 " + r0(tg.eat) + " kcal、蛋白 " + r0(tg.p) + "g 打底。", w:false});
+  }else{
+    if(kLeft < -50){
+      out.push({t:"今天超了 " + Math.abs(r0(kLeft)) + " kcal。明天主食减一拳，别想着靠跑步补回来。", w:true});
+    }
+    if(pGap > 10){
+      out.push({t:"蛋白还差 <b>" + r0(pGap) + "g</b>，约等于鸡胸 " + r0(pGap / 0.31) + "g，或蛋清 " + Math.ceil(pGap / 3.6) + " 个。", w:false});
+    }else if(pGap < -10){
+      out.push({t:"蛋白超了 " + r0(-pGap) + "g。够了，剩下的额度留给碳水和脂肪。", w:false});
+    }else{
+      out.push({t:"蛋白基本到位。", w:false});
+    }
+    if(cGap > 25 && kLeft > 80){
+      out.push({t:"碳水还差 <b>" + r0(cGap) + "g</b>，约等于米饭 " + r0(cGap / 0.259) + "g。优先放在训练前后吃。", w:false});
+    }
+    if(fGap < -8){
+      out.push({t:"脂肪超了 " + r0(-fGap) + "g，多半出在油、麻酱、坚果上。下一餐清淡点。", w:true});
+    }
+  }
+
+  document.getElementById("adviceBox").innerHTML = out.slice(0, 3).map(a =>
+    "<div class='ad " + (a.w ? "warn" : "") + "'>" +
+      "<span class='ai'>" + (a.w ? "!" : "→") + "</span>" +
+      "<span>" + a.t + "</span>" +
+    "</div>"
+  ).join("");
+}
+
+function renderMeals(tot){
+  const wrap = document.getElementById("mealList");
+  const list = entries(S.who, S.date);
+  const openState = {};
+  wrap.querySelectorAll(".meal").forEach(m => { openState[m.dataset.meal] = m.classList.contains("open"); });
+
+  wrap.innerHTML = MEALS.map(m => {
+    const items = list.filter(e => e.meal === m.id);
+    const kcal = items.reduce((s,e) => s + entryNutr(e).k, 0);
+    const isOpen = openState[m.id] === undefined ? items.length > 0 : openState[m.id];
+    const rows = items.length
+      ? items.map((e,i) => {
+          const n = entryNutr(e);
+          const f = findFood(e.name);
+          const unitTxt = e.qty && f && f.u
+            ? e.qty + " " + f.u + " ≈ " + e.g + "g"
+            : e.g + "g";
+          return "<div class='fitem'>" +
+            "<div class='fi-main'>" +
+              "<div class='fi-n'>" + esc(e.name) + "</div>" +
+              "<div class='fi-s'>" + unitTxt + " · 蛋" + r0(n.p) + " 碳" + r0(n.c) + " 脂" + r0(n.f) + "</div>" +
+            "</div>" +
+            "<div class='fi-k'>" + r0(n.k) + "<small>kcal</small></div>" +
+            "<button class='fi-del' data-del='" + i + "' data-meal='" + m.id + "'>✕</button>" +
+          "</div>";
+        }).join("")
+      : "<div class='meal-empty'>还没记录</div>";
+
+    return "<div class='meal " + (isOpen ? "open" : "") + "' data-meal='" + m.id + "'>" +
+      "<div class='meal-h'>" +
+        "<div class='mi'>" + m.icon + "</div>" +
+        "<div class='mt'>" + m.name + "</div>" +
+        "<div class='mc'><b>" + r0(kcal) + "</b> kcal</div>" +
+        "<button class='meal-add' data-add='" + m.id + "'>＋</button>" +
+      "</div>" +
+      "<div class='meal-body'>" + rows + "</div>" +
+    "</div>";
+  }).join("");
+}
+
+function renderTrend(){
+  const wrap = document.getElementById("trendBars");
+  const tg = targets(S.profiles[S.who]);
+  const days = [];
+  for(let i = 6; i >= 0; i--) days.push(shiftDate(todayStr(), -i));
+  const vals = days.map(d => dayTotals(S.who, d).k);
+  const max = Math.max(tg.eat, ...vals, 1) * 1.08;
+
+  wrap.innerHTML = days.map((d, i) => {
+    const v = vals[i];
+    const h = v > 0 ? Math.max(3, v / max * 100) : 0;
+    const over = v > tg.eat;
+    const dd = parseDate(d);
+    return "<div class='bcol " + (d === todayStr() ? "today" : "") + "'>" +
+      "<div class='bwrap'><div class='bar " + (over ? "over" : "") + "' style='height:" + h + "%' title='" + r0(v) + " kcal'></div></div>" +
+      "<div class='bl'>" + (v > 0 ? r0(v) : "—") + "</div>" +
+      "<div class='bd'>" + (dd.getMonth()+1) + "/" + dd.getDate() + "</div>" +
+    "</div>";
+  }).join("");
+}
+
+function esc(s){
+  return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+
+/* ============ 事件：切换人 / 日期 ============ */
+document.querySelectorAll(".who-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    S.who = btn.dataset.who;
+    save(); render();
+  });
+});
+document.getElementById("prevDay").addEventListener("click", () => { S.date = shiftDate(S.date, -1); save(); render(); });
+document.getElementById("nextDay").addEventListener("click", () => {
+  const nxt = shiftDate(S.date, 1);
+  if(nxt > todayStr()) return;
+  S.date = nxt; save(); render();
+});
+document.getElementById("todayBtn").addEventListener("click", () => { S.date = todayStr(); save(); render(); });
+
+/* ============ 事件：餐次展开 / 添加 / 删除 ============ */
+document.getElementById("mealList").addEventListener("click", (ev) => {
+  const addBtn = ev.target.closest("[data-add]");
+  if(addBtn){
+    ev.stopPropagation();
+    openFoodPicker(addBtn.dataset.add);
+    return;
+  }
+  const delBtn = ev.target.closest("[data-del]");
+  if(delBtn){
+    ev.stopPropagation();
+    const idx = Number(delBtn.dataset.del);
+    const meal = delBtn.dataset.meal;
+    const arr = entries(S.who, S.date);
+    let seen = -1;
+    for(let i = 0; i < arr.length; i++){
+      if(arr[i].meal === meal){
+        seen++;
+        if(seen === idx){ arr.splice(i,1); break; }
+      }
+    }
+    save(); render();
+    return;
+  }
+  const head = ev.target.closest(".meal-h");
+  if(head){ head.parentElement.classList.toggle("open"); }
+});
+
+/* ============ 弹窗控制 ============ */
+function openModal(id){ document.getElementById(id).classList.add("show"); }
+function closeModal(id){ document.getElementById(id).classList.remove("show"); }
+document.querySelectorAll("[data-close]").forEach(b => {
+  b.addEventListener("click", () => {
+    document.querySelectorAll(".modal.show").forEach(m => m.classList.remove("show"));
+  });
+});
+document.querySelectorAll(".modal").forEach(m => {
+  m.addEventListener("click", e => { if(e.target === m) m.classList.remove("show"); });
+});
+
+/* ============ 食物选择 ============ */
+let pickMeal = "breakfast";
+let curCat = "全部";
+let amtCtx = null;  // {food, mode, meal, editIdx}
+
+function openFoodPicker(mealId){
+  pickMeal = mealId;
+  curCat = "全部";
+  document.getElementById("foodModalTitle").textContent = "加入 " + MEALS.find(m=>m.id===mealId).name;
+  document.getElementById("foodSearch").value = "";
+  renderChips();
+  renderFoodList("");
+  openModal("foodModal");
+  setTimeout(() => document.getElementById("foodSearch").focus(), 120);
+}
+
+function renderChips(){
+  document.getElementById("catChips").innerHTML = CATS.map(c =>
+    "<button class='chip " + (c===curCat?"active":"") + "' data-cat='" + c + "'>" + c + "</button>"
+  ).join("");
+}
+
+document.getElementById("catChips").addEventListener("click", e => {
+  const c = e.target.closest("[data-cat]");
+  if(!c) return;
+  curCat = c.dataset.cat;
+  renderChips();
+  renderFoodList(document.getElementById("foodSearch").value);
+});
+
+document.getElementById("foodSearch").addEventListener("input", e => {
+  renderFoodList(e.target.value);
+});
+
+function renderFoodList(q){
+  const kw = (q || "").trim().toLowerCase();
+  let list = allFoods();
+  if(curCat !== "全部") list = list.filter(f => f.c === curCat);
+  if(kw) list = list.filter(f => f.n.toLowerCase().includes(kw));
+  list = list.slice(0, 120);
+
+  const box = document.getElementById("foodList");
+  if(!list.length){
+    box.innerHTML = "<div class='meal-empty'>没找到，去底部「自定义食物」加一个</div>";
+    return;
+  }
+  box.innerHTML = list.map(f =>
+    "<div class='frow' data-fn='" + esc(f.n) + "'>" +
+      "<div class='fr-n'>" + esc(f.n) + (f.u ? "<i>/" + f.u + " " + f.ug + "g</i>" : "") + "</div>" +
+      "<div class='fr-k'>" + f.k + " kcal</div>" +
+    "</div>"
+  ).join("");
+}
+
+document.getElementById("foodList").addEventListener("click", e => {
+  const row = e.target.closest("[data-fn]");
+  if(!row) return;
+  const f = findFood(row.dataset.fn);
+  if(!f) return;
+  closeModal("foodModal");
+  openAmt(f, pickMeal);
+});
+
+/* ============ 份量输入 ============ */
+function openAmt(food, meal){
+  amtCtx = {food, mode:"g", meal, qty:null};
+  document.getElementById("amtName").textContent = food.n;
+  document.getElementById("amtPer").textContent = "每 100g " + food.k + " kcal";
+  const segs = document.querySelectorAll("#amtSeg button");
+  segs.forEach(b => b.classList.toggle("active", b.dataset.mode === "g"));
+  segs[1].disabled = !food.u;
+  segs[1].textContent = food.u ? "按" + food.u + "记录" : "无个数单位";
+  document.getElementById("amtUnit").textContent = "克";
+  const inp = document.getElementById("amtInput");
+  inp.value = food.ug || 100;
+  curGrams = food.ug || 100;
+  renderQuick(food, "g");
+  updatePreview();
+  openModal("amtModal");
+  setTimeout(() => { inp.focus(); inp.select(); }, 150);
+}
+
+let curGrams = 100;
+
+function renderQuick(food, mode){
+  const box = document.getElementById("amtQuick");
+  let opts;
+  if(mode === "g"){
+    opts = [50, 100, 150, 200, 250, 300].map(g => ({label: g+"g", v: g, g: g}));
+  }else{
+    const ug = food.ug || 100;
+    opts = [0.5, 1, 1.5, 2, 3].map(q => ({label: q+" "+food.u, v: q, g: Math.round(ug*q)}));
+  }
+  box.innerHTML = opts.map(o =>
+    "<button data-q='" + o.v + "' data-g='" + o.g + "'>" + o.label + "</button>"
+  ).join("");
+}
+
+document.getElementById("amtSeg").addEventListener("click", e => {
+  const b = e.target.closest("button");
+  if(!b) return;
+  const mode = b.dataset.mode;
+  amtCtx.mode = mode;
+  document.querySelectorAll("#amtSeg button").forEach(x => x.classList.toggle("active", x === b));
+  const f = amtCtx.food;
+  if(mode === "u"){
+    document.getElementById("amtUnit").textContent = f.u || "份";
+    document.getElementById("amtInput").value = 1;
+    curGrams = f.ug || 100;
+  }else{
+    document.getElementById("amtUnit").textContent = "克";
+    document.getElementById("amtInput").value = curGrams;
+  }
+  renderQuick(f, mode);
+  updatePreview();
+});
+
+document.getElementById("amtQuick").addEventListener("click", e => {
+  const b = e.target.closest("button");
+  if(!b) return;
+  document.getElementById("amtInput").value = b.dataset.q;
+  curGrams = Number(b.dataset.g);
+  updatePreview();
+});
+
+document.getElementById("amtInput").addEventListener("input", e => {
+  const v = Number(e.target.value) || 0;
+  if(amtCtx.mode === "u"){
+    curGrams = Math.round((amtCtx.food.ug || 100) * v);
+  }else{
+    curGrams = v;
+  }
+  updatePreview();
+});
+
+function updatePreview(){
+  const f = amtCtx.food;
+  const r = curGrams / 100;
+  document.getElementById("pvK").textContent = r0(f.k * r);
+  document.getElementById("pvP").textContent = r1(f.p * r);
+  document.getElementById("pvC").textContent = r1(f.cb * r);
+  document.getElementById("pvF").textContent = r1(f.f * r);
+}
+
+document.getElementById("amtConfirm").addEventListener("click", () => {
+  if(!amtCtx) return;
+  const g = Math.max(1, Math.round(curGrams));
+  const qty = amtCtx.mode === "u" ? Number(document.getElementById("amtInput").value) || null : null;
+  const date = S.date, who = S.who;
+  if(!S.logs[date]) S.logs[date] = {me:[], her:[]};
+  if(!S.logs[date][who]) S.logs[date][who] = [];
+  S.logs[date][who].push({name: amtCtx.food.n, g: g, qty: qty, meal: amtCtx.meal, t: Date.now()});
+  save(); render();
+  closeModal("amtModal");
+  toast("已加入 " + MEALS.find(m=>m.id===amtCtx.meal).name + " · " + r0(amtCtx.food.k * g/100) + " kcal");
+});
+
+/* ============ 目标设置 ============ */
+document.getElementById("openSet").addEventListener("click", () => {
+  const pf = S.profiles[S.who];
+  document.getElementById("setTitle").textContent = (pf.label||"") + " · 目标设置";
+  document.getElementById("setH").value = pf.h;
+  document.getElementById("setW").value = pf.w;
+  document.getElementById("setAge").value = pf.age;
+  document.getElementById("setAct").value = String(pf.act);
+  document.getElementById("setDef").value = pf.deficit;
+  document.getElementById("setPc").value = pf.pCoef;
+  document.getElementById("setFc").value = pf.fCoef;
+  document.getElementById("setTip").innerHTML = S.who === "her"
+    ? "她的身高体重年龄目前是<b>占位默认值</b>，务必换成真实数据，否则算出来的目标摄入不准。"
+    : "体重每周固定时间称一次再更新，用周均值，别用单日波动。";
+  updateCalcNote();
+  openModal("setModal");
+});
+
+["setH","setW","setAge","setAct","setDef","setPc","setFc"].forEach(id => {
+  document.getElementById(id).addEventListener("input", updateCalcNote);
+  document.getElementById(id).addEventListener("change", updateCalcNote);
+});
+
+function readSetForm(){
+  return {
+    label: S.profiles[S.who].label,
+    sex: S.profiles[S.who].sex,
+    h: Number(document.getElementById("setH").value) || 170,
+    w: Number(document.getElementById("setW").value) || 60,
+    age: Number(document.getElementById("setAge").value) || 30,
+    act: Number(document.getElementById("setAct").value) || 1.55,
+    deficit: Number(document.getElementById("setDef").value) || 500,
+    pCoef: Number(document.getElementById("setPc").value) || 1.8,
+    fCoef: Number(document.getElementById("setFc").value) || 0.8
+  };
+}
+
+function updateCalcNote(){
+  const pf = readSetForm();
+  const tg = targets(pf);
+  document.getElementById("calcNote").innerHTML =
+    "基础代谢（Mifflin-St Jeor）<b>" + r0(tg.bmr) + "</b> × 活动系数 " + pf.act +
+    " = 日消耗 <b>" + r0(tg.tdee) + "</b><br>" +
+    "减缺口 " + pf.deficit + " → <b>目标摄入 " + r0(tg.eat) + " kcal</b><br>" +
+    "蛋白 " + r0(tg.p) + "g（" + pf.pCoef + "g/kg）· 脂肪 " + r0(tg.f) + "g · 碳水 " + r0(tg.c) + "g<br>" +
+    "<span style='opacity:.75'>预测降速：约 " + r1(pf.deficit*7/7700) + " kg / 周</span>";
+}
+
+document.getElementById("setSave").addEventListener("click", () => {
+  S.profiles[S.who] = Object.assign(readSetForm(), {confirmed:true});
+  save(); render();
+  closeModal("setModal");
+  toast("目标已更新");
+});
+
+/* ============ 自定义食物 ============ */
+document.getElementById("openCustom").addEventListener("click", () => {
+  ["cuName","cuK","cuP","cuC","cuF","cuUnit","cuUnitG"].forEach(id => document.getElementById(id).value = "");
+  openModal("customModal");
+});
+
+document.getElementById("cuSave").addEventListener("click", () => {
+  const n = document.getElementById("cuName").value.trim();
+  if(!n){ toast("先填个名字"); return; }
+  const f = {
+    n: n,
+    c: "加餐",
+    k: Number(document.getElementById("cuK").value) || 0,
+    p: Number(document.getElementById("cuP").value) || 0,
+    cb: Number(document.getElementById("cuC").value) || 0,
+    f: Number(document.getElementById("cuF").value) || 0
+  };
+  const u = document.getElementById("cuUnit").value.trim();
+  const ug = Number(document.getElementById("cuUnitG").value) || 0;
+  if(u && ug){ f.u = u; f.ug = ug; }
+  S.customFoods.push(f);
+  save();
+  closeModal("customModal");
+  openAmt(f, pickMeal);
+  toast("已加入食物库");
+});
+
+/* ============ 导出 / 导入 ============ */
+document.getElementById("exportBtn").addEventListener("click", () => {
+  const blob = new Blob([JSON.stringify(S, null, 2)], {type:"application/json"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "饮食记录_" + todayStr() + ".json";
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+
+document.getElementById("importBtn").addEventListener("click", () => {
+  document.getElementById("importFile").click();
+});
+
+document.getElementById("importFile").addEventListener("change", e => {
+  const file = e.target.files[0];
+  if(!file) return;
+  const rd = new FileReader();
+  rd.onload = () => {
+    try{
+      const d = JSON.parse(rd.result);
+      if(!d.logs) throw new Error("格式不对");
+      S = {
+        who: d.who || "me",
+        date: d.date || todayStr(),
+        profiles: Object.assign(defaultState().profiles, d.profiles || {}),
+        customFoods: d.customFoods || [],
+        logs: d.logs || {}
+      };
+      save(); render();
+      toast("导入成功");
+    }catch(err){ toast("导入失败：" + err.message); }
+  };
+  rd.readAsText(file);
+  e.target.value = "";
+});
+
+/* ============ toast ============ */
+let toastTimer = null;
+function toast(msg){
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove("show"), 2200);
+}
+
+/* ============ 启动 ============ */
+render();
+</script>
+</body>
+</html>
